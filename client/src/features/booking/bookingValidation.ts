@@ -1,4 +1,4 @@
-import type { Contact, Passenger } from "./data";
+import type { Contact, Passenger } from "./bookingModels";
 export type PaymentState = {
   method: "qr" | "atm" | "card";
   card: { number: string; name: string; exp: string; cvc: string };

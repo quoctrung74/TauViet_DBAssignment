@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import hero from "../assets/hero.png";
-import { StationPicker } from "../components/StationPicker";
+import hero from "../../assets/hero.png";
+import { StationPicker } from "../../components/StationPicker";
 import {
   IconArrowRight,
   IconCalendar,
@@ -8,11 +8,11 @@ import {
   IconShield,
   IconTrain,
   IconClock,
-} from "../components/icons";
-import { api } from "../lib/api";
-import { longDate } from "../lib/format";
+} from "../../components/icons";
+import { api } from "../../lib/api";
+import { longDate } from "../../lib/format";
 type Route = { fromId: string; toId: string; fromName: string; toName: string };
-export function SearchStep({
+export function TripSearchPage({
   fromId,
   toId,
   date,

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { IconBed, IconSeat } from "../components/icons";
-import { SectionTitle } from "../components/ui";
-import { api, qs } from "../lib/api";
-import { seatKey, type Car, type Seat, type Trip } from "../lib/data";
-import { vnd } from "../lib/format";
+import { IconBed, IconSeat } from "../../../components/icons";
+import { SectionTitle } from "../../../components/ui";
+import { api, qs } from "../../../lib/api";
+import { seatKey, type Car, type Seat, type Trip } from "../bookingModels";
+import { vnd } from "../../../lib/format";
 const MAX_SEATS = 10;
 type RawSeat = {
   carNo: number;
@@ -14,7 +14,7 @@ type RawSeat = {
   available: boolean;
   price: number;
 };
-export function SeatStep({
+export function ChooseSeatStep({
   trip,
   selected,
   onToggle,

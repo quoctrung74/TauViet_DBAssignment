@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { getStationCatalogue, stationById, subscribeStations } from "../lib/data";
+import { getStationCatalogue, stationById, subscribeStations } from "../lib/stationCatalogue";
 import { refreshStations } from "../lib/stationApi";
 import { normalize } from "../lib/format";
 import { IconSearch } from "./icons";

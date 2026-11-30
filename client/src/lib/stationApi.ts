@@ -1,5 +1,5 @@
 import { api, type ApiStation } from "./api";
-import { setStationCatalogue } from "./data";
+import { setStationCatalogue } from "./stationCatalogue";
 let pending: Promise<void> | null = null;
 export function refreshStations(): Promise<void> {
   if (pending) return pending;

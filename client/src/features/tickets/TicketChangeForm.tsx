@@ -1,30 +1,11 @@
-import { useEffect, useState } from "react";
-import { api, qs } from "../lib/api";
-import { SectionTitle, Field, Button, inputCls } from "../components/ui";
-import { IconArrowLeft } from "../components/icons";
-import { todayISO, vnd } from "../lib/format";
+import { useState } from "react";
+import { IconArrowLeft } from "../../components/icons";
+import { Button, SectionTitle } from "../../components/ui";
+import { api } from "../../lib/api";
+import { vnd } from "../../lib/format";
+import { ReplacementTripPicker } from "./ReplacementTripPicker";
+import { card, type OrderItem, type ReplacementSeat } from "./ticketChangeShared";
 
-type Item = {
-  itemNo: number;
-  passengerName: string;
-  customerName: string;
-  trainId: string;
-  trainCode: string;
-  fromId: string;
-  toId: string;
-  fromName: string;
-  toName: string;
-  departure: string;
-  carNo: number;
-  seatNo: number;
-  price: number;
-  eligible: boolean;
-  ticketId: string | null;
-  ticketStatus: string | null;
-};
-type Target = { trainId: string; carNo: number; seatNo: number };
-type TripOption = { MaChuyenTau: string; MaMacTau: string; ThoiGianDiDuKien: string };
-type SeatOption = { carNo: number; number: number; carTypeName: string; available: boolean };
 type Result = {
   ticketId: string;
   passengerName: string;
@@ -37,156 +18,21 @@ type Result = {
   replacementOrderId?: string;
 };
 type Action = "return" | "exchange";
-const card = "rounded-3xl bg-card border border-line p-5 md:p-7";
 
-function ExchangeChoice({
-  item,
-  disabled,
-  onChange,
-}: {
-  item: Item;
-  disabled: boolean;
-  onChange: (target: Target | null) => void;
-}) {
-  const [date, setDate] = useState(item.departure.slice(0, 10));
-  const [trainId, setTrainId] = useState("");
-  const [seat, setSeat] = useState("");
-  const [trips, setTrips] = useState<TripOption[]>([]);
-  const [seats, setSeats] = useState<SeatOption[]>([]);
-  const [tripMessage, setTripMessage] = useState("");
-  const [seatMessage, setSeatMessage] = useState("");
-  const { fromId: from, toId: to } = item;
-  useEffect(() => {
-    if (!date) return;
-    let active = true;
-    setTripMessage("Đang tìm chuyến…");
-    api<{ trips: TripOption[] }>(`/trips?${qs({ from, to, date })}`)
-      .then(({ trips }) => {
-        if (!active) return;
-        const future = trips.filter(
-          (t) => new Date(t.ThoiGianDiDuKien.replace(" ", "T") + "+07:00").getTime() > Date.now(),
-        );
-        setTrips(future);
-        setTripMessage(future.length ? "" : "Không có chuyến phù hợp trong ngày này.");
-      })
-      .catch((e: Error) => {
-        if (active) setTripMessage(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [date, from, to]);
-  useEffect(() => {
-    if (!trainId) return;
-    let active = true;
-    setSeatMessage("Đang tìm chỗ trống…");
-    api<{ seats: SeatOption[] }>(`/trips/${encodeURIComponent(trainId)}/seats?${qs({ from, to })}`)
-      .then(({ seats }) => {
-        if (!active) return;
-        const available = seats.filter(
-          (s) =>
-            s.available &&
-            !(trainId === item.trainId && s.carNo === item.carNo && s.number === item.seatNo),
-        );
-        setSeats(available);
-        setSeatMessage(available.length ? "" : "Chuyến này không còn chỗ phù hợp.");
-      })
-      .catch((e: Error) => {
-        if (active) setSeatMessage(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [trainId, from, to, item.trainId, item.carNo, item.seatNo]);
-  return (
-    <fieldset disabled={disabled} className="rounded-2xl border border-line p-4">
-      <legend className="px-2 font-semibold">
-        {item.passengerName} · {item.ticketId}
-      </legend>
-      <p className="text-sm text-muted mb-3">
-        {item.fromName} → {item.toName}
-      </p>
-      <div className="grid gap-3 md:grid-cols-3">
-        <Field label="Ngày đi mới">
-          <input
-            className={inputCls()}
-            type="date"
-            min={todayISO()}
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
-              setTrips([]);
-              setTripMessage("");
-              setTrainId("");
-              setSeats([]);
-              setSeatMessage("");
-              setSeat("");
-              onChange(null);
-            }}
-          />
-        </Field>
-        <Field label="Chuyến thay thế">
-          <select
-            className={inputCls()}
-            value={trainId}
-            disabled={!trips.length}
-            onChange={(e) => {
-              setTrainId(e.target.value);
-              setSeats([]);
-              setSeatMessage("");
-              setSeat("");
-              onChange(null);
-            }}
-          >
-            <option value="">Chọn chuyến</option>
-            {trips.map((t) => (
-              <option key={t.MaChuyenTau} value={t.MaChuyenTau}>
-                {t.MaMacTau} · {t.ThoiGianDiDuKien.slice(11, 16)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Chỗ thay thế">
-          <select
-            className={inputCls()}
-            value={seat}
-            disabled={!seats.length}
-            onChange={(e) => {
-              setSeat(e.target.value);
-              const choice = seats.find((s) => `${s.carNo}:${s.number}` === e.target.value);
-              onChange(choice ? { trainId, carNo: choice.carNo, seatNo: choice.number } : null);
-            }}
-          >
-            <option value="">Chọn chỗ</option>
-            {seats.map((s) => (
-              <option key={`${s.carNo}:${s.number}`} value={`${s.carNo}:${s.number}`}>
-                Toa {s.carNo} · Chỗ {s.number} · {s.carTypeName}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      {(tripMessage || seatMessage) && (
-        <p className="text-sm text-muted mt-2">{tripMessage || seatMessage}</p>
-      )}
-    </fieldset>
-  );
-}
-
-function ChangeOrder({
+export function TicketChangeForm({
   orderId,
   items,
   onBack,
   onOpen,
 }: {
   orderId: string;
-  items: Item[];
+  items: OrderItem[];
   onBack: () => void;
   onOpen: (id: string) => void;
 }) {
   const [chosen, setChosen] = useState<string[]>([]);
   const [action, setAction] = useState<Action>("return");
-  const [targets, setTargets] = useState<Record<string, Target | null>>({});
+  const [targets, setTargets] = useState<Record<string, ReplacementSeat | null>>({});
   const [quote, setQuote] = useState<Result[]>([]);
   const [done, setDone] = useState<Result[]>([]);
   const [busy, setBusy] = useState(false);
@@ -324,7 +170,7 @@ function ChangeOrder({
         )}
         {action === "exchange" &&
           selected.map((item) => (
-            <ExchangeChoice
+            <ReplacementTripPicker
               key={item.ticketId}
               item={item}
               disabled={busy}
@@ -403,89 +249,3 @@ const money = (amount: number) =>
   Number.isInteger(amount)
     ? vnd(amount)
     : `${amount.toLocaleString("vi-VN", { minimumFractionDigits: 2 })} ₫`;
-
-export function ManageTickets({
-  orderId,
-  onOpen,
-}: {
-  orderId: string | null;
-  onOpen: (v: string) => void;
-}) {
-  const [input, setInput] = useState("");
-  const [id, setId] = useState(orderId || "");
-  const [loaded, setLoaded] = useState<{ id: string; items: Item[]; error: string } | null>(null);
-  useEffect(() => {
-    setId(orderId || "");
-  }, [orderId]);
-  useEffect(() => {
-    if (!id) return;
-    let active = true;
-    api<{ items: Item[] }>(`/orders/${encodeURIComponent(id)}`)
-      .then(({ items }) => {
-        if (active)
-          setLoaded({ id, items, error: items.length ? "" : "Không tìm thấy vé cho mã đơn này." });
-      })
-      .catch((e: Error) => {
-        if (active) setLoaded({ id, items: [], error: e.message });
-      });
-    return () => {
-      active = false;
-    };
-  }, [id]);
-  if (id && loaded?.id === id && loaded.items.length)
-    return (
-      <ChangeOrder
-        key={id}
-        orderId={id}
-        items={loaded.items}
-        onOpen={(next) => {
-          setId(next);
-          onOpen(next);
-        }}
-        onBack={() => {
-          setId("");
-          setLoaded(null);
-          setInput("");
-          onOpen("");
-        }}
-      />
-    );
-  return (
-    <div className="animate-rise max-w-4xl">
-      <SectionTitle eyebrow="Đổi / Trả vé" title="Tra cứu đơn đặt vé" />
-      <form
-        className={`${card} flex flex-wrap items-end gap-3`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const next = input.trim().toUpperCase();
-          if (next) {
-            setId(next);
-            onOpen(next);
-          }
-        }}
-      >
-        <div className="flex-1">
-          <Field label="Mã đơn đặt vé">
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              className={inputCls()}
-              placeholder="DD001"
-              required
-              maxLength={30}
-            />
-          </Field>
-        </div>
-        <Button type="submit" disabled={!!id && loaded?.id !== id}>
-          Tra cứu
-        </Button>
-      </form>
-      {id && loaded?.id !== id && <p className="text-muted mt-4">Đang tra cứu đơn…</p>}
-      {id && loaded?.id === id && loaded.error && (
-        <p role="alert" className="text-signal mt-4">
-          {loaded.error}
-        </p>
-      )}
-    </div>
-  );
-}

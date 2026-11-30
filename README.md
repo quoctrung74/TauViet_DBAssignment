@@ -34,22 +34,29 @@ TauViet_MeaningfulData/
 │   ├── reference/               # Bản xuất Figma Make và ảnh tham khảo
 │   └── src/
 │       ├── main.tsx             # Gắn React vào HTML
-│       ├── App.tsx              # Điều hướng và trạng thái toàn luồng đặt vé
+│       ├── App.tsx             # Điều hướng và bố cục màn hình
 │       ├── index.css           # Font, màu, hiệu ứng và quy tắc in
 │       ├── vite-env.d.ts       # Khai báo kiểu do Vite cung cấp
 │       ├── assets/             # Ảnh dùng trong giao diện
 │       ├── components/         # Thành phần giao diện dùng lại
-│       ├── lib/                # API, kiểu dữ liệu và hàm tiện ích
-│       ├── steps/              # Các bước trong luồng đặt vé
-│       └── views/              # Đơn của tôi, đổi/trả, quản trị
+│       ├── lib/                # Gọi API, danh mục ga và định dạng dữ liệu
+│       └── features/
+│           ├── booking/        # Tìm chuyến, tổng tiền và các bước đặt vé
+│           │   ├── useBookingFlow.ts  # Trạng thái, giữ chỗ và thanh toán
+│           │   └── steps/      # Chọn chuyến, chọn chỗ, hành khách, thanh toán, kết quả
+│           ├── tickets/        # Tra cứu đơn, đổi/trả vé và chọn chỗ thay thế
+│           └── admin/          # Màn hình phân công phục vụ và điều chỉnh lịch ga
 │
 ├── server/
 │   ├── package.json             # Dependency và lệnh chạy backend
 │   ├── .env.example             # Mẫu cấu hình kết nối, cổng và CORS
 │   └── src/
-│       ├── index.mjs            # Khởi động API, tra chuyến, giữ chỗ, đặt vé
-│       ├── admin.mjs            # Phân công phục vụ và điều chỉnh lịch ga
-│       └── ticket-changes.mjs   # Báo phí và xác nhận đổi/trả vé
+│       ├── index.mjs            # Cấu hình Express, đăng ký route và khởi động API
+│       ├── routes/             # Endpoint theo chức năng
+│       ├── booking/            # Phiên giữ chỗ và xác định chặng đi
+│       ├── admin/              # Transaction chung cho các thao tác quản trị
+│       ├── db/                 # Kết nối PostgreSQL và sinh mã bản ghi
+│       └── http/               # Kiểm tra đầu vào và xử lý lỗi API
 │
 ├── sql/                         # 12 script tạo dữ liệu và nghiệp vụ CSDL
 └── docs/

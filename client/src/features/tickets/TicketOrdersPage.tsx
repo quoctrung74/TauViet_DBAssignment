@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { api } from "../lib/api";
-import { Button, Field, SectionTitle, inputCls } from "../components/ui";
-import { vnd } from "../lib/format";
+import { api } from "../../lib/api";
+import { Button, Field, SectionTitle, inputCls } from "../../components/ui";
+import { vnd } from "../../lib/format";
 type Order = { orderId: string; date: string; status: string; total: number; items: number };
-export function MyTickets({
+export function TicketOrdersPage({
   onManage,
   onBook,
 }: {
@@ -29,12 +29,12 @@ export function MyTickets({
     <div className="animate-rise max-w-4xl">
       <SectionTitle
         eyebrow="Đơn của tôi"
-        title="Tra cứu đơn đặt vé trong PostgreSQL"
-        desc="Dữ liệu từ DonDatVe và MucDatVe, không lưu localStorage."
+        title="Tra cứu đơn của bạn"
+        desc="Nhập CCCD đã dùng khi đặt vé."
       />
       <div className="rounded-3xl bg-card border border-line p-6 flex flex-wrap items-end gap-3">
         <div className="flex-1">
-          <Field label="CCCD khách hàng đã có trong DB">
+          <Field label="Nhập CCCD của bạn">
             <input
               className={inputCls()}
               value={cccd}
@@ -43,7 +43,7 @@ export function MyTickets({
             />
           </Field>
         </div>
-        <Button onClick={search}>Tra cứu từ PostgreSQL</Button>
+        <Button onClick={search}>Tra cứu</Button>
       </div>
       {error && <p className="text-signal mt-4">{error}</p>}
       {loaded && orders.length === 0 && (

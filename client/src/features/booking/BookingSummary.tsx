@@ -1,10 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { IconClock, IconX } from "./icons";
-import { seatKey, seatLabel, type Seat, type Trip, type Passenger } from "../lib/data";
-import { vnd } from "../lib/format";
-export function orderTotal(seats: Seat[], _passengers: Passenger[]) {
-  return seats.reduce((total, seat) => total + seat.price, 0);
-}
+import { IconClock, IconX } from "../../components/icons";
+import {
+  orderTotal,
+  seatKey,
+  seatLabel,
+  type Seat,
+  type Trip,
+  type Passenger,
+} from "./bookingModels";
+import { vnd } from "../../lib/format";
+
 export function HoldTimer({ until }: { until: number }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -22,7 +27,7 @@ export function HoldTimer({ until }: { until: number }) {
     </div>
   );
 }
-export function Summary({
+export function BookingSummary({
   trip,
   seats,
   passengers,

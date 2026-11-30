@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
-import { StationPicker } from "../components/StationPicker";
-import { IconArrowRight, IconCalendar, IconSwap } from "../components/icons";
-import { SectionTitle } from "../components/ui";
-import { api, qs } from "../lib/api";
-import { stationById, type Trip } from "../lib/data";
-import { addDays, shortDate } from "../lib/format";
+import { StationPicker } from "../../../components/StationPicker";
+import { IconArrowRight, IconCalendar, IconSwap } from "../../../components/icons";
+import { SectionTitle } from "../../../components/ui";
+import { api, qs } from "../../../lib/api";
+import { stationById } from "../../../lib/stationCatalogue";
+import type { Trip } from "../bookingModels";
+import { addDays, shortDate } from "../../../lib/format";
 const minute = (date: string) => {
   const d = new Date(date);
   return d.getHours() * 60 + d.getMinutes();
 };
 const displayTime = (date: string) => (date ? date.slice(11, 16) : "--:--");
-export function TrainStep({
+export function ChooseTrainStep({
   fromId,
   toId,
   date,

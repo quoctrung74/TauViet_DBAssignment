@@ -1,7 +1,7 @@
-import { IconBank, IconCard, IconQr } from "../components/icons";
-import { Field, SectionTitle, inputCls } from "../components/ui";
-import { vnd } from "../lib/format";
-import type { PaymentState } from "../lib/validate";
+import { IconBank, IconCard, IconQr } from "../../../components/icons";
+import { Field, SectionTitle, inputCls } from "../../../components/ui";
+import { vnd } from "../../../lib/format";
+import type { PaymentState } from "../bookingValidation";
 
 const methods = [
   { id: "qr", title: "QR / Ví điện tử", details: "VNPay, MoMo, ZaloPay", Icon: IconQr },

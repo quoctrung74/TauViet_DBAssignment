@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Field, SectionTitle, inputCls } from "../components/ui";
-import { api } from "../lib/api";
-import { seatLabel, type Contact, type Passenger, type Seat } from "../lib/data";
-import { vnd } from "../lib/format";
-import { validateContact, validatePassenger } from "../lib/validate";
+import { Field, SectionTitle, inputCls } from "../../../components/ui";
+import { api } from "../../../lib/api";
+import { seatLabel, type Contact, type Passenger, type Seat } from "../bookingModels";
+import { vnd } from "../../../lib/format";
+import { validateContact, validatePassenger } from "../bookingValidation";
 type PaxCategory = { id: string; name: string; rate: number };
-export function PassengerStep({
+export function PassengerDetailsStep({
   seats,
   passengers,
   setPassenger,

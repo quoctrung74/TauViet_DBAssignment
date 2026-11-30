@@ -1,8 +1,8 @@
-import { IconCheck } from "../components/icons";
-import { Button } from "../components/ui";
-import { seatLabel, type Contact, type Passenger, type Seat, type Trip } from "../lib/data";
-import { vnd } from "../lib/format";
-export function DoneStep({
+import { IconCheck } from "../../../components/icons";
+import { Button } from "../../../components/ui";
+import { seatLabel, type Contact, type Passenger, type Seat, type Trip } from "../bookingModels";
+import { vnd } from "../../../lib/format";
+export function BookingSuccessStep({
   code,
   trip,
   seats,

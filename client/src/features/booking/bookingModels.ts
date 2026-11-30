@@ -1,20 +1,5 @@
-/** Domain types only. KHONG CO BAT KY DU LIEU/CHUYEN/CHO GIA LAP NAO. */
-export type Station = { id: string; name: string; region: string; status?: string };
-let stations: Station[] = [];
-const listeners = new Set<() => void>();
-export const getStationCatalogue = () => stations;
-export const subscribeStations = (cb: () => void) => {
-  listeners.add(cb);
-  return () => {
-    listeners.delete(cb);
-  };
-};
-export const setStationCatalogue = (s: Station[]) => {
-  stations = s;
-  listeners.forEach((fn) => fn());
-};
-export const stationById = (id: string) =>
-  stations.find((s) => s.id === id) || { id, name: "Chọn ga", region: "" };
+import type { Station } from "../../lib/stationCatalogue";
+
 export type Trip = {
   key: string;
   trainId: string;
@@ -69,3 +54,7 @@ export const seatKey = (seat: Pick<Seat, "carNo" | "number">) => `${seat.carNo}-
 export const ticketPrice = (seat: Seat, _pax?: Passenger) => seat.price;
 export const seatLabel = (seat: Seat) =>
   `Toa ${seat.carNo} · ${seat.carType === "seat" ? "Ghế" : "Giường"} ${seat.number}`;
+
+export function orderTotal(seats: Seat[], _passengers: Passenger[]) {
+  return seats.reduce((total, seat) => total + seat.price, 0);
+}

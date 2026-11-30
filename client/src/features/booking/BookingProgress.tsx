@@ -1,8 +1,8 @@
-import { IconCheck } from "./icons";
+import { IconCheck } from "../../components/icons";
 
 export const STEPS = ["Hành trình", "Chuyến tàu", "Toa & chỗ", "Hành khách", "Thanh toán"];
 
-export function Stepper({ step, onJump }: { step: number; onJump: (i: number) => void }) {
+export function BookingProgress({ step, onJump }: { step: number; onJump: (i: number) => void }) {
   return (
     <ol className="flex items-center gap-1 md:gap-2 overflow-x-auto min-w-0 no-print">
       {STEPS.map((label, i) => {

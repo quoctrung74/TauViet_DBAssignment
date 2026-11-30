@@ -1,8 +1,10 @@
+import { bookingSeatKey, heldSeats } from "../booking/seat-holds.mjs";
+import { pool } from "../db/postgres.mjs";
+import { randId } from "../db/random-id.mjs";
+import { bookingError, wrap } from "../http/api-handler.mjs";
+
 // Báo cáo BTL2: phí 10% giá vé cũ, giao dịch ghi số tiền sau cấn trừ.
-export function registerTicketChanges(
-  app,
-  { pool, wrap, bookingError, randId, heldSeats, bookingSeatKey },
-) {
+export function registerTicketChangeRoutes(app) {
   const handler = (confirm) =>
     wrap(async (req, res) => {
       const { action, tickets, expectedSettlements } = req.body || {};
