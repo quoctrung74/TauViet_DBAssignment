@@ -1,6 +1,6 @@
 # Tàu Việt
 
-Ứng dụng demo BTL2 cho phép tra cứu chuyến tàu, chọn chỗ theo chặng, đặt vé, thanh toán mô phỏng và đổi hoặc trả vé. Màn hình Quản trị có phân công phục vụ và quản lý lịch ga của chuyến. Lịch chạy, chỗ ngồi, giá vé và đơn đặt đều dùng dữ liệu PostgreSQL.
+Ứng dụng cho phép tra cứu chuyến tàu, chọn chỗ theo chặng, đặt vé, thanh toán mô phỏng và đổi hoặc trả vé. Màn hình Quản trị có phân công phục vụ và quản lý lịch ga của chuyến. Lịch chạy, chỗ ngồi, giá vé và đơn đặt đều dùng dữ liệu PostgreSQL.
 
 ## Kiến trúc và công nghệ
 
