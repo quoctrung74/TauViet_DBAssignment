@@ -67,6 +67,11 @@ export function registerTicketChanges(
             "Chỉ có thể đổi hoặc trả vé còn hiệu lực của đơn đã thanh toán, trước giờ tàu chạy.",
           );
         if (confirm && action === "exchange") {
+          await client.query(
+            `SELECT 1 FROM public.chuyentau WHERE machuyentau=ANY($1::varchar[])
+             ORDER BY machuyentau FOR KEY SHARE`,
+            [tickets.map((t) => t.trainId)],
+          );
           const keys = new Set(tickets.map((t) => `${t.trainId}:${bookingSeatKey(t)}`));
           for (const key of [...keys].sort())
             await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [key]);
@@ -111,7 +116,7 @@ export function registerTicketChanges(
             const key = bookingSeatKey(ticket);
             if (
               !target?.available ||
-              heldSeats(ticket.trainId, { seq: target.fromSeq }, { seq: target.toSeq }).has(key) ||
+              (await heldSeats(ticket.trainId, old.from_id, old.to_id, client)).has(key) ||
               targets.some(
                 (t) =>
                   t.trainId === ticket.trainId &&

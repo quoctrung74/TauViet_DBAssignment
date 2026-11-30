@@ -1,6 +1,6 @@
 # Tàu Việt
 
-Ứng dụng demo BTL2 cho phép tra cứu chuyến tàu, chọn chỗ theo chặng, đặt vé, thanh toán mô phỏng và đổi hoặc trả vé. Lịch chạy, chỗ ngồi, giá vé và đơn đặt đều dùng dữ liệu PostgreSQL.
+Ứng dụng demo BTL2 cho phép tra cứu chuyến tàu, chọn chỗ theo chặng, đặt vé, thanh toán mô phỏng và đổi hoặc trả vé. Màn hình Quản trị có phân công phục vụ và quản lý lịch ga của chuyến. Lịch chạy, chỗ ngồi, giá vé và đơn đặt đều dùng dữ liệu PostgreSQL.
 
 ## Kiến trúc và công nghệ
 
@@ -161,3 +161,13 @@ npm run dev
 Nếu terminal báo lỗi kết nối, kiểm tra PostgreSQL đã chạy, tài khoản và cổng trong `DATABASE_URL`. Nếu API báo sai database, kiểm tra lại tên có phân biệt hoa thường. Nếu API trả `ok: true` nhưng thao tác nghiệp vụ lỗi, kiểm tra `installedRoutines` và `enabledTriggers` trong kết quả health.
 
 Thanh toán và quyết toán đổi/trả đều là mô phỏng. Phiên giữ chỗ 10 phút nằm trong bộ nhớ backend và hết hiệu lực khi API khởi động lại. Ứng dụng dùng cho demo localhost.
+
+## 5. Quản lý lịch ga
+
+Với CSDL đã tạo từ phiên bản trước, chạy lại riêng [script Trigger 1](sql/Muc2.2_PG_Trigger1_Create.sql) trên CSDL ứng dụng để cập nhật quy tắc dời thứ tự khi thêm hoặc xóa ga. Script thay thế hàm và trigger, giữ dữ liệu lịch ga hiện có.
+
+Mở **Quản trị → Điều chỉnh lịch ga** và chọn chuyến. Trong **Thêm ga**, chọn ga có sẵn hoặc chọn **Nhập tên ga mới…**. Chọn vị trí trước một ga hiện có hoặc ở cuối chuyến. Khi chèn trước một ga, hệ thống tăng thứ tự của ga đó và các ga phía sau thêm 1. **Sửa giờ** cập nhật giờ đến/đi dự kiến. Sau khi xác nhận **Xóa**, các ga phía sau điểm dừng bị xóa giảm thứ tự đi 1. Khi dời thứ tự, các mục đặt vé vẫn tham chiếu đúng ga lên và ga xuống.
+
+Ga nhập bằng tên được thêm vào danh mục `NhaGa` cùng transaction với thao tác chèn. Hệ thống sinh mã ga và đặt phường/xã, tỉnh/thành là “Chưa cập nhật”. Nếu tìm được một ga cùng tên, hệ thống dùng mã ga đã có.
+
+Trigger 1 so sánh giờ với các ga liền kề khi thêm hoặc sửa. Khi xóa, trigger kiểm tra hai ga sẽ liền nhau và giữ tối thiểu hai ga cho lịch đã có từ hai ga trở lên. Khóa ngoại bảo vệ các ga đang là điểm lên/xuống của mục đặt vé. Thay đổi ga đầu hoặc ga cuối đồng bộ khung giờ chuyến trong cùng transaction.

@@ -63,11 +63,24 @@ const paymentMethods = new Map([
 ]);
 const bookingError = (message) => Object.assign(new Error(message), { code: "P0001" });
 const bookingSeatKey = ({ carNo, seatNo }) => `${carNo}:${seatNo}`;
-function heldSeats(trainId, a, b) {
+async function heldSeats(trainId, a, b, db = pool) {
   const occupied = new Set();
-  for (const hold of holds.values()) {
-    if (!hold.processing && hold.expiresAt <= Date.now()) continue;
-    if (hold.trainId === trainId && hold.a.seq < b.seq && a.seq < hold.b.seq) {
+  const active = [...holds.values()].filter(
+    (hold) => hold.trainId === trainId && (hold.processing || hold.expiresAt > Date.now()),
+  );
+  if (!active.length) return occupied;
+
+  // Thứ tự có thể đổi khi điều hành chèn ga. So sánh theo lịch hiện tại và mã ga.
+  const { rows } = await db.query(
+    `SELECT manhaga AS id, thutuga AS seq
+     FROM public.gatrongchuyen WHERE machuyentau=$1 AND manhaga=ANY($2::varchar[])`,
+    [trainId, [a, b, ...active.flatMap((hold) => [hold.a.id, hold.b.id])]],
+  );
+  const positions = new Map(rows.map(({ id, seq }) => [id, seq]));
+  const start = positions.get(a);
+  const finish = positions.get(b);
+  for (const hold of active) {
+    if (positions.get(hold.a.id) < finish && start < positions.get(hold.b.id)) {
       for (const key of hold.keys) occupied.add(key);
     }
   }
@@ -218,8 +231,8 @@ app.get(
   }),
 );
 
-const routeNames = async (trainId, from, to) => {
-  const { rows } = await pool.query(
+const routeNames = async (trainId, from, to, db = pool) => {
+  const { rows } = await db.query(
     `SELECT g.manhaga AS "id", n.tennhaga AS "name", g.thutuga AS "seq"
       FROM public.gatrongchuyen g JOIN public.nhaga n ON n.manhaga=g.manhaga
       WHERE g.machuyentau=$1 AND g.manhaga = ANY($2::varchar[])`,
@@ -253,23 +266,26 @@ app.post(
       throw bookingError("Cần chọn chuyến, chặng và từ 1 đến 10 chỗ hợp lệ.");
     const keys = new Set(seats.map(bookingSeatKey));
     if (keys.size !== seats.length) throw bookingError("Có chỗ được chọn nhiều lần.");
-    const { a, b } = await routeNames(trainId, from, to);
-    const { rows } = await pool.query(
-      `SELECT g.thoigiandidukien > (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh') AS future,
-            c.trangthai = 'Sẵn sàng' AS ready
-       FROM public.gatrongchuyen g JOIN public.chuyentau c USING (machuyentau)
-       WHERE g.machuyentau=$1 AND g.thutuga=$2`,
-      [trainId, a.seq],
-    );
-    if (!rows[0]?.future || !rows[0].ready) throw bookingError("Chuyến này hiện không thể đặt.");
     const client = await pool.connect();
     const holdId = randId("DDW", 13);
     let hold;
     try {
       await client.query("BEGIN");
+      await client.query("SELECT 1 FROM public.chuyentau WHERE machuyentau=$1 FOR KEY SHARE", [
+        trainId,
+      ]);
+      const { a, b } = await routeNames(trainId, from, to, client);
+      const { rows } = await client.query(
+        `SELECT g.thoigiandidukien > (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh') AS future,
+                c.trangthai = 'Sẵn sàng' AS ready
+         FROM public.gatrongchuyen g JOIN public.chuyentau c USING (machuyentau)
+         WHERE g.machuyentau=$1 AND g.thutuga=$2`,
+        [trainId, a.seq],
+      );
+      if (!rows[0]?.future || !rows[0].ready) throw bookingError("Chuyến này hiện không thể đặt.");
       for (const key of [...keys].sort())
         await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${trainId}:${key}`]);
-      const occupied = heldSeats(trainId, a, b);
+      const occupied = await heldSeats(trainId, a.id, b.id, client);
       for (const seat of seats) {
         const { rows } = await client.query(
           "SELECT public.fn_kiem_tra_cho_theo_chang($1,$2,$3,$4,$5) AS ok",
@@ -319,7 +335,7 @@ app.get(
     WHERE c.machuyentau=$1 ORDER BY c.stttoa,c.sttcho`,
       [trainId, a.name, b.name],
     );
-    const occupied = heldSeats(trainId, a, b);
+    const occupied = await heldSeats(trainId, a.id, b.id);
     res.json({
       source: "postgresql:Cho + 2 functions",
       seats: rows.map((r) => ({
@@ -414,7 +430,7 @@ app.post(
       [...keys].some((key) => !hold.keys.has(key))
     )
       throw bookingError("Danh sách chỗ không khớp với phiên giữ chỗ.");
-    const { trainId, a, b } = hold;
+    const { trainId } = hold;
     const client = await pool.connect();
     try {
       if (hold.processing || holds.get(holdId) !== hold)
@@ -423,6 +439,10 @@ app.post(
         return res.status(410).json({ error: "Phiên giữ chỗ đã hết hạn. Vui lòng đặt lại." });
       hold.processing = true;
       await client.query("BEGIN");
+      await client.query("SELECT 1 FROM public.chuyentau WHERE machuyentau=$1 FOR KEY SHARE", [
+        trainId,
+      ]);
+      const { a, b } = await routeNames(trainId, hold.a.id, hold.b.id, client);
       for (const key of [...keys].sort())
         await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${trainId}:${key}`]);
       if (hold.expiresAt <= Date.now()) throw bookingError("Phiên giữ chỗ đã hết hạn.");
@@ -587,7 +607,7 @@ app.get(
   }),
 );
 registerTicketChanges(app, { pool, wrap, bookingError, randId, heldSeats, bookingSeatKey });
-registerAdmin(app, { pool, wrap, bookingError });
+registerAdmin(app, { pool, wrap, bookingError, randId });
 app.use("/api", (_req, res) => res.status(404).json({ error: "API khong ton tai" }));
 // Kiem tra ten CSDL truoc khi mo cong API, tranh ghi nham vao btl_tauhoa cu.
 async function startServer() {

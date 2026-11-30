@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, qs } from "../lib/api";
+import { getStationCatalogue, subscribeStations } from "../lib/data";
+import { refreshStations } from "../lib/stationApi";
 import { Button, Field, SectionTitle, inputCls } from "../components/ui";
 
 type Trip = {
@@ -11,16 +13,25 @@ type Trip = {
   fromName: string | null;
   toName: string | null;
   future: boolean;
+  hasAssignments: boolean;
 };
 type Employee = { cccd: string; employeeName: string; roles: { id: string; name: string }[] };
 type Assignment = { cccd: string; employeeName: string; roleId: string; roleName: string };
-type Schedule = { seq: number; station: string; arrival: string | null; departure: string | null };
+type Schedule = {
+  seq: number;
+  stationId: string;
+  station: string;
+  arrival: string | null;
+  departure: string | null;
+};
 type Catalog = { trips: Trip[]; employees: Employee[] };
 type Notice = { error?: boolean; text: string };
 
 const panel = "rounded-3xl bg-card border border-line p-5 md:p-7";
 const displayTime = (value: string | null) => value?.replace("T", " ").slice(0, 19) || "—";
 const inputTime = (value: string | null) => value?.replace(" ", "T").slice(0, 19) || "";
+const tripLabel = (trip: Trip) =>
+  `${trip.trainId} · ${trip.trainCode} · ${trip.departure.slice(0, 10)} · ${trip.fromName ?? "—"} → ${trip.toName ?? "—"}`;
 
 function Feedback({ notice }: { notice: Notice | null }) {
   if (!notice) return null;
@@ -40,7 +51,6 @@ export function Admin() {
   const [catalogError, setCatalogError] = useState("");
   const [revision, setRevision] = useState(0);
   const [trainId, setTrainId] = useState("");
-  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -62,16 +72,10 @@ export function Admin() {
     };
   }, [revision]);
 
-  const trip = catalog?.trips.find((t) => t.trainId === trainId);
-  const needle = filter.trim().toLocaleLowerCase("vi");
-  const trips = catalog?.trips.filter(
-    (t) =>
-      t.trainId === trainId ||
-      [t.trainId, t.trainCode, t.departure, t.fromName, t.toName]
-        .join(" ")
-        .toLocaleLowerCase("vi")
-        .includes(needle),
-  );
+  const trips = catalog?.trips ?? [];
+  const trip = trips.find((t) => t.trainId === trainId);
+  const assignedTrips = trips.filter((t) => t.hasAssignments);
+  const reloadCatalog = () => setRevision((n) => n + 1);
   return (
     <div className="animate-rise space-y-5">
       <SectionTitle eyebrow="Quản trị" title="Điều hành chuyến tàu" />
@@ -96,31 +100,45 @@ export function Admin() {
       )}
       <section className={`${panel} space-y-4`}>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Lọc theo mã, ngày (YYYY-MM-DD) hoặc tên ga">
-            <input
-              className={inputCls()}
-              value={filter}
-              disabled={busy || !catalog}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder="CT004, 2026-12-14 hoặc Hà Nội"
-            />
-          </Field>
           <Field label="Chuyến tàu">
             <select
               className={inputCls()}
               value={trainId}
-              disabled={busy || !trips?.length}
+              disabled={busy || !trips.length}
               onChange={(e) => setTrainId(e.target.value)}
             >
-              {!trips?.length && <option value="">Chưa có chuyến</option>}
-              {trips?.map((t) => (
+              {!trips.length && <option value="">Chưa có chuyến</option>}
+              {trips.map((t) => (
                 <option key={t.trainId} value={t.trainId}>
-                  {t.trainId} · {t.trainCode} · {t.departure.slice(0, 10)} · {t.fromName} →{" "}
-                  {t.toName}
+                  {tripLabel(t)}
                 </option>
               ))}
             </select>
           </Field>
+          {tab === "assignments" && (
+            <Field label="Chuyến đã phân công">
+              <select
+                aria-label="Chuyến đã phân công"
+                className={inputCls()}
+                value={trip?.hasAssignments ? trainId : ""}
+                disabled={busy || !assignedTrips.length}
+                onChange={(e) => setTrainId(e.target.value)}
+              >
+                <option value="" disabled>
+                  {!catalog
+                    ? "Đang tải danh mục…"
+                    : assignedTrips.length
+                      ? "Chọn chuyến đã phân công"
+                      : "Chưa có chuyến được phân công"}
+                </option>
+                {assignedTrips.map((t) => (
+                  <option key={t.trainId} value={t.trainId}>
+                    {tripLabel(t)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
         </div>
         {trip && (
           <p className="text-sm text-muted">
@@ -128,7 +146,7 @@ export function Admin() {
             {displayTime(trip.departure)} → {displayTime(trip.arrival)}
           </p>
         )}
-        <Button variant="ghost" disabled={busy} onClick={() => setRevision((n) => n + 1)}>
+        <Button variant="ghost" disabled={busy} onClick={reloadCatalog}>
           Tải lại
         </Button>
       </section>
@@ -142,6 +160,7 @@ export function Admin() {
             revision={revision}
             busy={busy}
             setBusy={setBusy}
+            onSaved={reloadCatalog}
           />
         ) : (
           <ScheduleEditor
@@ -150,7 +169,7 @@ export function Admin() {
             revision={revision}
             busy={busy}
             setBusy={setBusy}
-            onSaved={() => setRevision((n) => n + 1)}
+            onSaved={reloadCatalog}
           />
         ))}
     </div>
@@ -162,13 +181,13 @@ type EditorProps = {
   revision: number;
   busy: boolean;
   setBusy: (value: boolean) => void;
+  onSaved: () => void;
 };
 
 function useTripRows<T>(trip: Trip, revision: number, path: string, key: string) {
   const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [reload, setReload] = useState(0);
   const { trainId } = trip;
   useEffect(() => {
     let active = true;
@@ -187,8 +206,8 @@ function useTripRows<T>(trip: Trip, revision: number, path: string, key: string)
     return () => {
       active = false;
     };
-  }, [trainId, revision, reload, path, key]);
-  return { rows, loading, error, refresh: () => setReload((n) => n + 1) };
+  }, [trainId, revision, path, key]);
+  return { rows, loading, error };
 }
 
 function Assignments({
@@ -197,8 +216,9 @@ function Assignments({
   revision,
   busy,
   setBusy,
+  onSaved,
 }: EditorProps & { employees: Employee[] }) {
-  const { rows, loading, error, refresh } = useTripRows<Assignment>(
+  const { rows, loading, error } = useTripRows<Assignment>(
     trip,
     revision,
     "/assignments",
@@ -235,7 +255,7 @@ function Assignments({
         body: JSON.stringify({ ...payload, trainId: trip.trainId }),
       });
       reset();
-      refresh();
+      onSaved();
       setNotice({
         text:
           method === "POST"
@@ -378,41 +398,105 @@ function Assignments({
   );
 }
 
-function ScheduleEditor({
-  trip,
-  revision,
-  busy,
-  setBusy,
-  onSaved,
-}: EditorProps & { onSaved: () => void }) {
+function ScheduleEditor({ trip, revision, busy, setBusy, onSaved }: EditorProps) {
   const { rows, loading, error } = useTripRows<Schedule>(trip, revision, "/schedule", "schedule");
-  const [selected, setSelected] = useState<Schedule | null>(null);
+  const stations = useSyncExternalStore(subscribeStations, getStationCatalogue);
+  const [editor, setEditor] = useState<Schedule | "add" | null>(null);
+  const [stationId, setStationId] = useState("");
+  const [stationName, setStationName] = useState("");
+  const [position, setPosition] = useState("end");
+  const [stationError, setStationError] = useState("");
   const [arrival, setArrival] = useState("");
   const [departure, setDeparture] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
-  const index = rows.findIndex((s) => s.seq === selected?.seq);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (editor) formRef.current?.scrollIntoView({ block: "nearest" });
+  }, [editor]);
+  const adding = editor === "add";
+  const selected = adding ? null : editor;
+  const newStation = stationId === "new-station";
+  const index =
+    adding && position === "end"
+      ? rows.length
+      : rows.findIndex((s) => (adding ? s.stationId === position : s.seq === selected?.seq));
+  const seq = adding
+    ? position === "end"
+      ? (rows[rows.length - 1]?.seq ?? 0) + 1
+      : rows[index]?.seq
+    : selected?.seq;
+  const availableStations = stations.filter(
+    (station) =>
+      !rows.some(
+        (stop) => stop.stationId === station.id || stop.station.trim() === station.name.trim(),
+      ),
+  );
   const first = index === 0;
-  const last = index === rows.length - 1;
+  const last = adding
+    ? rows.length > 0 && index === rows.length
+    : rows.length > 1 && index === rows.length - 1;
   const previous = rows[index - 1];
-  const next = rows[index + 1];
-  const save = async () => {
-    if (!selected || index < 0) return;
+  const next = rows[adding ? index : index + 1];
+  const validNewStop =
+    !!stationId &&
+    !!seq &&
+    seq <= 2147483647 &&
+    index >= 0 &&
+    (!newStation || !!stationName.trim());
+
+  const openAdd = () => {
+    setEditor("add");
+    setStationId("");
+    setStationName("");
+    setPosition("end");
+    setArrival("");
+    setDeparture("");
+    setNotice(null);
+    setStationError("");
+    void refreshStations().catch((e: Error) => setStationError(e.message));
+  };
+
+  const save = async (method: "POST" | "PATCH" | "DELETE", stop?: Schedule) => {
+    if (
+      method === "DELETE" &&
+      !window.confirm(`Xóa ga ${stop?.station} khỏi chuyến ${trip.trainId}?`)
+    )
+      return;
+    const stopData = { arrival: first ? null : arrival, departure: last ? null : departure };
+    const payload =
+      method === "POST"
+        ? {
+            ...stopData,
+            seq,
+            beforeStationId: next?.stationId ?? null,
+            ...(newStation ? { stationName } : { stationId }),
+          }
+        : {
+            ...(method === "PATCH" ? stopData : {}),
+            seq: stop?.seq,
+            previous: {
+              stationId: stop?.stationId,
+              arrival: stop?.arrival,
+              departure: stop?.departure,
+            },
+          };
     setNotice(null);
     setBusy(true);
     try {
       await api("/schedule", {
-        method: "PATCH",
-        body: JSON.stringify({
-          trainId: trip.trainId,
-          seq: selected.seq,
-          arrival: first ? null : arrival,
-          departure: last ? null : departure,
-          previous: { arrival: selected.arrival, departure: selected.departure },
-        }),
+        method,
+        body: JSON.stringify({ ...payload, trainId: trip.trainId }),
       });
-      setSelected(null);
+      setEditor(null);
       onSaved();
-      setNotice({ text: "Đã cập nhật lịch ga." });
+      setNotice({
+        text:
+          method === "POST"
+            ? "Đã thêm ga vào chuyến."
+            : method === "DELETE"
+              ? "Đã xóa ga khỏi chuyến."
+              : "Đã cập nhật lịch ga.",
+      });
     } catch (e) {
       setNotice({ error: true, text: (e as Error).message });
     } finally {
@@ -421,7 +505,12 @@ function ScheduleEditor({
   };
   return (
     <section className={`${panel} space-y-4`}>
-      <h2 className="text-xl font-bold">Điều chỉnh lịch ga · {trip.trainId}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">Điều chỉnh lịch ga · {trip.trainId}</h2>
+        <Button variant="dark" disabled={busy || loading || !!error} onClick={openAdd}>
+          Thêm ga
+        </Button>
+      </div>
       {loading && (
         <p role="status" className="text-muted">
           Đang tải lịch ga…
@@ -450,18 +539,29 @@ function ScheduleEditor({
                   <td className="p-3 whitespace-nowrap">{displayTime(s.arrival)}</td>
                   <td className="p-3 whitespace-nowrap">{displayTime(s.departure)}</td>
                   <td className="p-3">
-                    <Button
-                      variant="ghost"
-                      disabled={busy || loading}
-                      onClick={() => {
-                        setSelected(s);
-                        setArrival(inputTime(s.arrival));
-                        setDeparture(inputTime(s.departure));
-                        setNotice(null);
-                      }}
-                    >
-                      Sửa giờ
-                    </Button>
+                    <div className="flex gap-2 whitespace-nowrap">
+                      <Button
+                        variant="ghost"
+                        disabled={busy || loading}
+                        onClick={() => {
+                          setEditor(s);
+                          setArrival(inputTime(s.arrival));
+                          setDeparture(inputTime(s.departure));
+                          setNotice(null);
+                        }}
+                      >
+                        Sửa giờ
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        className="text-signal"
+                        disabled={busy || loading}
+                        aria-label={`Xóa ga ${s.station}`}
+                        onClick={() => void save("DELETE", s)}
+                      >
+                        Xóa
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -470,30 +570,95 @@ function ScheduleEditor({
         </div>
       )}
       <Feedback notice={notice} />
-      {selected && index >= 0 && (
+      {editor && (
         <form
-          className="border-t border-line pt-4 space-y-3"
+          ref={formRef}
+          className="scroll-mt-24 border-t border-line pt-4 space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void save();
+            if (adding && validNewStop) void save("POST");
+            if (selected && rows[index]?.seq === selected.seq) void save("PATCH", selected);
           }}
         >
           <h3 className="font-semibold">
-            {selected.seq}. {selected.station}
+            {adding
+              ? "Thêm ga vào lịch chuyến"
+              : selected && `${selected.seq}. ${selected.station}`}
           </h3>
+          {adding && (
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Nhà ga" error={stationError}>
+                <select
+                  className={inputCls(!!stationError)}
+                  required
+                  disabled={busy}
+                  value={stationId}
+                  onChange={(e) => setStationId(e.target.value)}
+                >
+                  <option value="">Chọn nhà ga</option>
+                  {availableStations.map((station) => (
+                    <option key={station.id} value={station.id}>
+                      {station.name} · {station.id}
+                    </option>
+                  ))}
+                  <option value="new-station">Nhập tên ga mới…</option>
+                </select>
+              </Field>
+              <Field
+                label="Vị trí thêm"
+                hint="Khi chèn vào trước một ga, các ga phía sau sẽ tăng thứ tự thêm 1."
+              >
+                <select
+                  className={inputCls()}
+                  disabled={busy}
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value)}
+                >
+                  {rows.map((stop, i) => (
+                    <option key={stop.seq} value={stop.stationId}>
+                      {i === 0 ? "Đầu chuyến · trước" : "Trước"} {stop.station}
+                    </option>
+                  ))}
+                  <option value="end">{rows.length ? "Cuối chuyến" : "Ga đầu tiên"}</option>
+                </select>
+              </Field>
+              {newStation && (
+                <Field label="Tên ga mới">
+                  <input
+                    className={inputCls()}
+                    required
+                    maxLength={150}
+                    disabled={busy}
+                    value={stationName}
+                    onChange={(e) => setStationName(e.target.value)}
+                  />
+                </Field>
+              )}
+            </div>
+          )}
           <div className="text-sm text-muted">
             {previous && (
               <p>
-                Ga trước · {previous.station} rời lúc {displayTime(previous.departure)}
+                Ga trước · {previous.station} rời lúc{" "}
+                {displayTime(
+                  adding && last ? (previous.departure ?? previous.arrival) : previous.departure,
+                )}
               </p>
             )}
             {next && (
               <p>
-                Ga sau · {next.station} đến lúc {displayTime(next.arrival)}
+                Ga sau · {next.station} đến lúc{" "}
+                {displayTime(adding && first ? (next.arrival ?? next.departure) : next.arrival)}
               </p>
             )}
-            {(first || last) && (
-              <p>Lưu giờ tại ga đầu hoặc ga cuối sẽ cập nhật khung giờ của cả chuyến.</p>
+            {adding && rows.length > 0 && (first || last) ? (
+              <p>
+                Thêm ở đầu hoặc cuối sẽ cập nhật khung giờ chuyến và giờ dự kiến tại ga liền kề.
+              </p>
+            ) : (
+              (first || last) && (
+                <p>Lưu giờ tại ga đầu hoặc ga cuối sẽ cập nhật khung giờ của cả chuyến.</p>
+              )
             )}
           </div>
           <div className="grid gap-3 md:grid-cols-2">
@@ -529,19 +694,22 @@ function ScheduleEditor({
             </Field>
           </div>
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy || loading || !!error}>
-              Lưu lịch ga
+            <Button
+              type="submit"
+              disabled={busy || loading || !!error || (adding && !validNewStop)}
+            >
+              {adding ? "Lưu ga mới" : "Lưu lịch ga"}
             </Button>
             <Button
               type="button"
               variant="ghost"
               disabled={busy}
               onClick={() => {
-                setSelected(null);
+                setEditor(null);
                 setNotice(null);
               }}
             >
-              Hủy sửa
+              Hủy
             </Button>
           </div>
         </form>
