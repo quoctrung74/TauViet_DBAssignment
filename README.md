@@ -16,6 +16,14 @@ Trình duyệt
 - **CSDL:** PostgreSQL 18 và PL/pgSQL. API gọi procedure tìm chuyến, hàm tính giá vé và hàm kiểm tra chỗ theo chặng. Trigger cập nhật tổng tiền đơn từ các mục đặt vé.
 - **Quản lý package:** npm workspaces cài chung hai package `client` và `server`. `concurrently` chạy cả hai tiến trình khi dùng `npm run dev`.
 
+### Model, View và Controller
+
+- **View** nằm trong `client/src/views`. Các component React dựng giao diện và chuyển thao tác của người dùng cho controller qua các hàm xử lý sự kiện.
+- **Controller** trên frontend là các hook trong `client/src/controllers`. Hook quản lý trạng thái, gọi model và cung cấp dữ liệu cùng các thao tác cho view. Trên backend, `server/src/routes` ánh xạ URL và phương thức HTTP vào controller trong `server/src/controllers`. Controller đọc request, gọi model và trả JSON.
+- **Model** trên frontend nằm trong `client/src/models`, gồm kiểu dữ liệu, kiểm tra dữ liệu đặt vé, danh mục ga và các hàm gọi API. Model trên backend nằm trong `server/src/models`, phụ trách truy vấn, transaction và các thao tác nghiệp vụ. Procedure, function và trigger của PostgreSQL được định nghĩa trong `sql`.
+
+Ví dụ, khi nhấn **Thanh toán**, view gọi `doSubmit()` của `useBookingFlow`. Model phía client gửi `POST /api/orders`. Controller `createOrder` giao cho model `checkoutOrder` ghi đơn và phát hành vé. PostgreSQL chạy Trigger 2 khi model thêm mục đặt vé, rồi controller trả kết quả cho giao diện.
+
 ```text
 TauViet_MeaningfulData/
 ├── package.json                 # Khai báo hai workspace và lệnh chạy chung
@@ -34,29 +42,29 @@ TauViet_MeaningfulData/
 │   ├── reference/               # Bản xuất Figma Make và ảnh tham khảo
 │   └── src/
 │       ├── main.tsx             # Gắn React vào HTML
-│       ├── App.tsx             # Điều hướng và bố cục màn hình
-│       ├── index.css           # Font, màu, hiệu ứng và quy tắc in
-│       ├── vite-env.d.ts       # Khai báo kiểu do Vite cung cấp
-│       ├── assets/             # Ảnh dùng trong giao diện
-│       ├── components/         # Thành phần giao diện dùng lại
-│       ├── lib/                # Gọi API, danh mục ga và định dạng dữ liệu
-│       └── features/
-│           ├── booking/        # Tìm chuyến, tổng tiền và các bước đặt vé
-│           │   ├── useBookingFlow.ts  # Trạng thái, giữ chỗ và thanh toán
-│           │   └── steps/      # Chọn chuyến, chọn chỗ, hành khách, thanh toán, kết quả
-│           ├── tickets/        # Tra cứu đơn, đổi/trả vé và chọn chỗ thay thế
-│           └── admin/          # Màn hình phân công phục vụ và điều chỉnh lịch ga
+│       ├── index.css            # CSS toàn cục
+│       ├── vite-env.d.ts        # Khai báo kiểu do Vite cung cấp
+│       ├── assets/              # Ảnh dùng trong giao diện
+│       ├── lib/                 # Hàm định dạng dùng chung
+│       ├── models/              # API, kiểu và dữ liệu theo nghiệp vụ
+│       ├── controllers/         # Hook trạng thái và thao tác theo nghiệp vụ
+│       └── views/
+│           ├── App.tsx          # Bố cục và màn hình hiện tại
+│           ├── components/      # Thành phần giao diện dùng chung
+│           ├── booking/         # Tìm chuyến và các bước đặt vé
+│           ├── tickets/         # Tra cứu đơn và đổi/trả vé
+│           └── admin/           # Phân công phục vụ và điều chỉnh lịch ga
 │
 ├── server/
 │   ├── package.json             # Dependency và lệnh chạy backend
 │   ├── .env.example             # Mẫu cấu hình kết nối, cổng và CORS
 │   └── src/
-│       ├── index.mjs            # Cấu hình Express, đăng ký route và khởi động API
-│       ├── routes/             # Endpoint theo chức năng
-│       ├── booking/            # Phiên giữ chỗ và xác định chặng đi
-│       ├── admin/              # Transaction chung cho các thao tác quản trị
-│       ├── db/                 # Kết nối PostgreSQL và sinh mã bản ghi
-│       └── http/               # Kiểm tra đầu vào và xử lý lỗi API
+│       ├── index.mjs            # Cấu hình Express và khởi động API
+│       ├── routes/              # Ánh xạ endpoint tới controller
+│       ├── controllers/         # Nhận request và trả kết quả HTTP
+│       ├── models/              # Truy vấn và nghiệp vụ trên PostgreSQL
+│       ├── db/                  # Pool, transaction quản trị và sinh mã
+│       └── http/                # Xử lý lỗi API
 │
 ├── sql/                         # 12 script tạo dữ liệu và nghiệp vụ CSDL
 └── docs/
@@ -121,6 +129,8 @@ psql -h localhost -p 5432 -U postgres -d btl_tauhoa_meaningfulData -v ON_ERROR_S
 ```
 
 `04_PG_Create_Indexes_5_NhuCau.sql` phục vụ phân tích chỉ mục và `05_PG_Select_Queries.sql` chứa truy vấn tham khảo. Hai file này không bắt buộc để chạy ứng dụng.
+
+Model tìm chuyến truyền ngày người dùng chọn dưới dạng `DATE` cho `sp_tim_chuyen_tau`.
 
 ## 3. Cấu hình kết nối
 

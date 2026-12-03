@@ -13,5 +13,3 @@ const fail = (res, error, label) => {
 };
 export const wrap = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res)).catch((err) => fail(res, err, `${req.method} ${req.path}`));
-
-export const bookingError = (message) => Object.assign(new Error(message), { code: "P0001" });

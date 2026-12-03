@@ -1,0 +1,67 @@
+import { Button, Field, SectionTitle, inputCls } from "../components/ui";
+import { useTicketOrders } from "../../controllers/tickets/useTicketOrders";
+import { vnd } from "../../lib/format";
+export function TicketOrdersPage({
+  onManage,
+  onBook,
+}: {
+  onManage: (id: string) => void;
+  onBook: () => void;
+}) {
+  const { cccd, setCccd, orders, error, loaded, search } = useTicketOrders();
+  return (
+    <div className="animate-rise max-w-4xl">
+      <SectionTitle
+        eyebrow="Đơn của tôi"
+        title="Tra cứu đơn của bạn"
+        desc="Nhập CCCD đã dùng khi đặt vé."
+      />
+      <div className="rounded-3xl bg-card border border-line p-6 flex flex-wrap items-end gap-3">
+        <div className="flex-1">
+          <Field label="Nhập CCCD của bạn">
+            <input
+              className={inputCls()}
+              value={cccd}
+              onChange={(e) => setCccd(e.target.value.replace(/\D/g, "").slice(0, 12))}
+              placeholder="12 chữ số"
+            />
+          </Field>
+        </div>
+        <Button onClick={search}>Tra cứu</Button>
+      </div>
+      {error && <p className="text-signal mt-4">{error}</p>}
+      {loaded && orders.length === 0 && (
+        <div className="mt-6 rounded-3xl border-2 border-dashed border-line p-10 text-center">
+          <p className="text-muted">Khách hàng này chưa có đơn nào trong PostgreSQL.</p>
+          <Button className="mt-5" onClick={onBook}>
+            Tìm chuyến tàu
+          </Button>
+        </div>
+      )}
+      <div className="space-y-4 mt-6">
+        {orders.map((o) => (
+          <article
+            key={o.orderId}
+            className="rounded-3xl bg-card border border-line overflow-hidden"
+          >
+            <div className="flex flex-wrap justify-between items-center px-6 py-4 bg-paper/60 border-b border-line">
+              <span className="font-mono font-bold text-signal">{o.orderId}</span>
+              <span className="font-semibold">{vnd(o.total)}</span>
+            </div>
+            <div className="p-6 flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <p>
+                  {o.date} · {o.items} mục
+                </p>
+                <p className="text-[13px] text-muted mt-1">{o.status}</p>
+              </div>
+              <Button variant="ghost" onClick={() => onManage(o.orderId)}>
+                Xem chi tiết
+              </Button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
