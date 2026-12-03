@@ -182,28 +182,28 @@ EXECUTE FUNCTION public.fn_gtc_kiem_tra_lien_tuc_thoi_gian();
 
 COMMIT;
 
--- Xác nhận trigger đã được tạo và bật.
-SELECT
-    t.tgname AS ten_trigger,
-    c.relname AS bang_kich_hoat,
-    p.proname AS ham_trigger,
-    t.tgenabled AS trang_thai,
-    pg_get_triggerdef(t.oid) AS dinh_nghia
-FROM pg_trigger AS t
-JOIN pg_class AS c ON c.oid = t.tgrelid
-JOIN pg_proc AS p ON p.oid = t.tgfoid
-JOIN pg_namespace AS n ON n.oid = c.relnamespace
-WHERE n.nspname = 'public'
-  AND c.relname = 'gatrongchuyen'
-  AND t.tgname = 'trg_gtc_kiem_tra_lien_tuc_thoi_gian';
 
--- Dữ liệu CT001 ga 1-10 để chuẩn bị kiểm thử.
-SELECT MaChuyenTau, ThuTuGa, MaNhaGa,
-       ThoiGianDenDuKien, ThoiGianDiDuKien,
-       ThoiGianDenThucTe, ThoiGianDiThucTe
-FROM public.GaTrongChuyen
-WHERE MaChuyenTau = 'CT001' AND ThuTuGa BETWEEN 1 AND 10
-ORDER BY ThuTuGa;
+-- -- Xác nhận trigger đã được tạo và bật.
+-- SELECT
+--     t.tgname AS ten_trigger,
+--     c.relname AS bang_kich_hoat,
+--     p.proname AS ham_trigger,
+--     t.tgenabled AS trang_thai
+-- FROM pg_trigger AS t
+-- JOIN pg_class AS c ON c.oid = t.tgrelid
+-- JOIN pg_proc AS p ON p.oid = t.tgfoid
+-- JOIN pg_namespace AS n ON n.oid = c.relnamespace
+-- WHERE n.nspname = 'public'
+--   AND c.relname = 'gatrongchuyen'
+--   AND t.tgname = 'trg_gtc_kiem_tra_lien_tuc_thoi_gian';
+
+-- -- Dữ liệu CT001 ga 1-10 để chuẩn bị kiểm thử.
+-- SELECT MaChuyenTau, ThuTuGa, MaNhaGa,
+--        ThoiGianDenDuKien, ThoiGianDiDuKien,
+--        ThoiGianDenThucTe, ThoiGianDiThucTe
+-- FROM public.GaTrongChuyen
+-- WHERE MaChuyenTau = 'CT001' AND ThuTuGa BETWEEN 1 AND 10
+-- ORDER BY ThuTuGa;
 
 -- HẠN CHẾ CỦA THIẾT KẾ:
 -- * Mã chuyến cố định. Khi chèn, API tăng thứ tự từ cuối về vị trí chèn.
@@ -213,3 +213,5 @@ ORDER BY ThuTuGa;
 --   khi triển khai đa người dùng cần thiết kế thêm khóa/transaction phù hợp.
 -- * Đối với UPDATE nhiều dòng trong một lệnh, kiểm tra được thực hiện từng dòng;
 --   việc dời lịch hàng loạt nên có quy trình nghiệp vụ riêng.
+
+

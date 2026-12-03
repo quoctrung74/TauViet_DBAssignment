@@ -24,7 +24,15 @@ export function CrewAssignmentsPanel({
   const [cccd, setCccd] = useState("");
   const [roleId, setRoleId] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
-  const roles = employees.find((e) => e.cccd === cccd)?.roles || [];
+  const rolesById = new Map(
+    employees.flatMap((employee) => employee.roles.map((role) => [role.id, role] as const)),
+  );
+  const roles = [...rolesById.values()].sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const eligibleEmployees = roleId
+    ? employees.filter((employee) => employee.roles.some((role) => role.id === roleId))
+    : [];
+  const selectedEmployee = eligibleEmployees.find((employee) => employee.cccd === cccd);
+  const canSave = !busy && !loading && !error && !!selectedEmployee;
   const editable = trip.future && trip.status === "Sẵn sàng";
   const reset = () => {
     setOriginal(null);
@@ -127,41 +135,26 @@ export function CrewAssignmentsPanel({
           className="border-t border-line pt-4 space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void save(original ? "PUT" : "POST");
+            if (canSave) void save(original ? "PUT" : "POST");
           }}
         >
           <h3 className="font-semibold">
             {original ? `Sửa phân công của ${original.employeeName}` : "Thêm phân công"}
           </h3>
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Nhân viên">
-              <select
-                className={inputCls()}
-                required
-                disabled={busy}
-                value={cccd}
-                onChange={(e) => {
-                  setCccd(e.target.value);
-                  setRoleId("");
-                }}
-              >
-                <option value="">Chọn nhân viên</option>
-                {employees.map((employee) => (
-                  <option key={employee.cccd} value={employee.cccd}>
-                    {employee.employeeName} · {employee.cccd}
-                  </option>
-                ))}
-              </select>
-            </Field>
             <Field label="Vai trò phục vụ">
               <select
                 className={inputCls()}
                 required
                 disabled={busy || !roles.length}
                 value={roleId}
-                onChange={(e) => setRoleId(e.target.value)}
+                onChange={(e) => {
+                  const nextRoleId = e.target.value;
+                  setRoleId(nextRoleId);
+                  if (!selectedEmployee?.roles.some((role) => role.id === nextRoleId)) setCccd("");
+                }}
               >
-                <option value="">Chọn vai trò</option>
+                <option value="">{roles.length ? "Chọn vai trò" : "Chưa có vai trò"}</option>
                 {roles.map((role) => (
                   <option key={role.id} value={role.id}>
                     {role.name}
@@ -169,9 +162,25 @@ export function CrewAssignmentsPanel({
                 ))}
               </select>
             </Field>
+            <Field label="Nhân viên">
+              <select
+                className={inputCls()}
+                required
+                disabled={busy || !eligibleEmployees.length}
+                value={selectedEmployee?.cccd ?? ""}
+                onChange={(e) => setCccd(e.target.value)}
+              >
+                <option value="">{roleId ? "Chọn nhân viên" : "Chọn vai trò trước"}</option>
+                {eligibleEmployees.map((employee) => (
+                  <option key={employee.cccd} value={employee.cccd}>
+                    {employee.employeeName} · {employee.cccd}
+                  </option>
+                ))}
+              </select>
+            </Field>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy || loading || !!error || !cccd || !roleId}>
+            <Button type="submit" disabled={!canSave}>
               {original ? "Lưu thay đổi" : "Thêm phân công"}
             </Button>
             {original && (

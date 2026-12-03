@@ -1,14 +1,15 @@
 -- ============================================================
 -- 2.3.a - THU TUC TIM CHUYEN TAU THEO TEN GA DI, TEN GA DEN
---        VA KHOANG THOI GIAN
+--        VA NGAY KHOI HANH TAI GA LEN
 -- ============================================================
+
+BEGIN;
 
 CREATE OR REPLACE PROCEDURE public.sp_tim_chuyen_tau(
     IN p_ten_ga_di       VARCHAR(150),
     IN p_ten_ga_den      VARCHAR(150),
-    IN p_tu_thoi_gian    TIMESTAMP WITHOUT TIME ZONE,
-    IN p_den_thoi_gian   TIMESTAMP WITHOUT TIME ZONE,
-    INOUT p_ket_qua      REFCURSOR
+    IN p_ngay_khoi_hanh  DATE,
+    INOUT p_ket_qua      REFCURSOR DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $procedure$
@@ -29,12 +30,8 @@ BEGIN
         RAISE EXCEPTION 'Ga di va ga den phai khac nhau.';
     END IF;
 
-    IF p_tu_thoi_gian IS NULL OR p_den_thoi_gian IS NULL THEN
-        RAISE EXCEPTION 'Khoang thoi gian tim kiem khong duoc de trong.';
-    END IF;
-
-    IF p_tu_thoi_gian >= p_den_thoi_gian THEN
-        RAISE EXCEPTION 'Thoi gian bat dau phai nho hon thoi gian ket thuc.';
+    IF p_ngay_khoi_hanh IS NULL THEN
+        RAISE EXCEPTION 'Ngay khoi hanh khong duoc de trong.';
     END IF;
 
     -- 2. Kiem tra ten hai nha ga co ton tai
@@ -104,9 +101,9 @@ BEGIN
           -- Ga len phai dung truoc ga xuong
           AND g_di.thutuga < g_den.thutuga
 
-          -- Khoang thoi gian di tai ga len
-          AND g_di.thoigiandidukien >= p_tu_thoi_gian
-          AND g_di.thoigiandidukien < p_den_thoi_gian
+          -- Tim tat ca gio di tai ga len trong ngay da chon [00:00, 00:00 hom sau).
+          AND g_di.thoigiandidukien >= p_ngay_khoi_hanh::TIMESTAMP
+          AND g_di.thoigiandidukien < (p_ngay_khoi_hanh + 1)::TIMESTAMP
 
           -- Chi tim chuyen o trang thai San sang
           AND BTRIM(ct.trangthai) = 'Sẵn sàng'
@@ -167,6 +164,8 @@ BEGIN
         ORDER BY thoigiandidukien, machuyentau;
 END;
 $procedure$;
+
+COMMIT;
 
 -- Kiem tra thu tuc da duoc tao
 SELECT
