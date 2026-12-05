@@ -162,7 +162,7 @@ Nếu đổi cổng API, cập nhật `PORT` và `VITE_API_URL` tương ứng. N
 
 ## 4. Cài package và chạy ứng dụng
 
-Tại thư mục `TauViet_MeaningfulData`:
+Tại thư mục gốc của dự án, chạy lệnh:
 
 ```bash
 npm ci
