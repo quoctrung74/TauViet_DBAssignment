@@ -46,8 +46,7 @@ JOIN NhaGa AS nga_den
     ON nga_den.MaNhaGa = gx.MaNhaGa
 WHERE nga_di.TenNhaGa = 'Hà Nội'
     AND nga_den.TenNhaGa = 'Huế'
-    AND gd.ThoiGianDiDuKien >= TIMESTAMP '2026-12-10 00:00:00'
-    AND gd.ThoiGianDiDuKien < TIMESTAMP '2026-12-11 00:00:00'
+	AND gd.ThoiGianDiDuKien::DATE = DATE '2026-12-10'
     AND ct.TrangThai = 'Sẵn sàng'
 ORDER BY gd.ThoiGianDiDuKien ASC, ct.MaChuyenTau ASC;
 
@@ -58,35 +57,27 @@ ORDER BY gd.ThoiGianDiDuKien ASC, ct.MaChuyenTau ASC;
 -- Không giới hạn ngày khởi hành.
 
 SELECT
-    g.MaChuyenTau,
+    ct.MaChuyenTau,
     mt.MaMacTau,
-    g.ThuTuGa,
-    ng.TenNhaGa,
-    g.ThoiGianDiDuKien,
-    g.ThoiGianDenDuKien
-FROM GaTrongChuyen AS g
-JOIN ChuyenTau AS ct
-    ON ct.MaChuyenTau = g.MaChuyenTau
-JOIN MacTau AS mt
+    ng_di.TenNhaGa AS GaDi,
+	ng_den.TenNhaGa AS GaDen,
+    gd.ThoiGianDiDuKien,
+    gx.ThoiGianDenDuKien
+FROM ChuyenTau AS ct
+JOIN MacTau AS mt 
     ON mt.MaMacTau = ct.MaMacTau
-JOIN NhaGa AS ng
-    ON ng.MaNhaGa = g.MaNhaGa
-WHERE ng.TenNhaGa IN ('Hà Nội', 'Huế')
-    AND EXISTS (
-        SELECT 1
-        FROM GaTrongChuyen AS gd
-        JOIN GaTrongChuyen AS gx
-            ON gd.MaChuyenTau = gx.MaChuyenTau
-        JOIN NhaGa AS ng_di
-            ON ng_di.MaNhaGa = gd.MaNhaGa
-        JOIN NhaGa AS ng_den
-            ON ng_den.MaNhaGa = gx.MaNhaGa
-        WHERE gd.MaChuyenTau = g.MaChuyenTau
-            AND ng_di.TenNhaGa = 'Hà Nội'
-            AND ng_den.TenNhaGa = 'Huế'
-            AND gd.ThuTuGa < gx.ThuTuGa
-    )
-ORDER BY g.MaChuyenTau, g.ThuTuGa;
+JOIN GaTrongChuyen AS gd 
+    ON gd.MaChuyenTau = ct.MaChuyenTau
+JOIN NhaGa AS ng_di 
+    ON ng_di.MaNhaGa = gd.MaNhaGa
+JOIN GaTrongChuyen AS gx 
+    ON gx.MaChuyenTau = ct.MaChuyenTau
+JOIN NhaGa AS ng_den 
+    ON ng_den.MaNhaGa = gx.MaNhaGa
+WHERE ng_di.TenNhaGa = 'Hà Nội'
+  AND ng_den.TenNhaGa = 'Huế'
+  AND gd.ThuTuGa < gx.ThuTuGa
+ORDER BY ct.MaChuyenTau;
 
 
 -- ============================================================
